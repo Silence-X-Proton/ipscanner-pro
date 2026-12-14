@@ -20,6 +20,7 @@ class DashboardTest(unittest.TestCase):
       with urllib.request.urlopen(request,timeout=5) as r:return r.status,json.load(r)
      except urllib.error.HTTPError as e:return e.code,json.load(e)
     self.assertEqual(req('/api/status',auth=False)[0],401)
+    status,info=req('/api/status');self.assertEqual(status,200);self.assertGreater(info['memory']['total_bytes'],0);self.assertGreater(info['memory']['app_rss_bytes'],0)
     self.assertEqual(req('/api/start',{'profile':4,'workers':1,'minutes':1,'authorized':False})[0],400)
     status,data=req('/api/start',{'profile':4,'workers':1,'minutes':1,'authorized':True});self.assertEqual(status,200);id=data['id']
     deadline=time.time()+3

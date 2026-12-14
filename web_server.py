@@ -30,6 +30,35 @@ def running(s):
   return str(ROOT/'ipscanner.py').encode() in cmd
  except (OSError,KeyError):return False
 
+def memory_stats():
+ """Linux memory snapshot; values in bytes. RSS is a sum, not unique RAM."""
+ try:
+  info={}
+  for line in pathlib.Path('/proc/meminfo').read_text().splitlines():
+   key,_,rest=line.partition(':');parts=rest.split()
+   if parts and parts[0].isdigit():info[key]=int(parts[0])*1024
+  total=info['MemTotal'];used=total-info.get('MemAvailable',info.get('MemFree',0));scope='host'
+  # cgroup v2 container limit, when it is stricter than host memory.
+  try:
+   maximum=pathlib.Path('/sys/fs/cgroup/memory.max').read_text().strip()
+   current=int(pathlib.Path('/sys/fs/cgroup/memory.current').read_text().strip())
+   if maximum.isdigit() and 0<int(maximum)<total:
+    total=int(maximum);used=current;scope='container'
+  except (OSError,ValueError):pass
+  pids={os.getpid()}
+  for item in sessions:
+   if running(item):pids.add(int(item['pid']))
+  if tunnel and tunnel.poll() is None:pids.add(tunnel.pid)
+  rss=0
+  for pid in pids:
+   try:
+    for line in pathlib.Path(f'/proc/{pid}/status').read_text().splitlines():
+     if line.startswith('VmRSS:'):
+      rss+=int(line.split()[1])*1024;break
+   except (OSError,ValueError,IndexError):pass
+  return {'used_bytes':used,'total_bytes':total,'app_rss_bytes':rss,'scope':scope,'updated_at':time.time()}
+ except (OSError,KeyError,ValueError):return None
+
 def end(s):
  if running(s):
   try:os.killpg(s['pid'],signal.SIGTERM)
@@ -69,7 +98,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
    b=(ROOT/'web/index.html').read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
   if not self.auth():self.response(401,{'error':'Unauthorized: use the full private dashboard link.'});return
   if path=='/api/status':
-   with lock:self.response(200,{'hostname':socket.gethostname(),'sessions':[{'id':s['id'],'profile':s['profile'],'running':running(s)} for s in reversed(sessions)]})
+   with lock:self.response(200,{'hostname':socket.gethostname(),'memory':memory_stats(),'sessions':[{'id':s['id'],'profile':s['profile'],'running':running(s)} for s in reversed(sessions)]})
   elif path in ('/api/session','/api/csv'):
    with lock:s=self.get_session()
    if not s:self.response(404,{'error':'Session not found'});return
