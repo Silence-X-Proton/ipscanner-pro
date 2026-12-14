@@ -11,7 +11,7 @@ else
  echo 'Run as root or install sudo first.'; exit 1
 fi
 "${APT[@]}" update
-"${APT[@]}" install -y git python3 python3-venv tmux
+"${APT[@]}" install -y git python3 python3-venv tmux curl ca-certificates
 DEST="${HOME}/ipscanner-pro"
 if [ ! -d "$DEST/.git" ]; then
  if [ -e "$DEST" ]; then echo "$DEST exists; move it or choose another path."; exit 1; fi
@@ -21,6 +21,21 @@ else
 fi
 python3 -m venv "$DEST/.venv"
 "$DEST/.venv/bin/python" -m pip install -r "$DEST/requirements.txt"
-printf '\n✅ Installed. Resume / start session with:\n\033[1;32mbash ~/ipscanner-pro/start.sh\033[0m\n'
-read -r -p 'Start now? [y/N] ' answer
-if [[ "$answer" =~ ^[Yy]$ ]]; then exec bash "$DEST/start.sh"; fi
+if ! command -v cloudflared >/dev/null && [ ! -x "$DEST/cloudflared" ]; then
+ case "$(uname -m)" in
+  x86_64|amd64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) echo '⚠️ Unsupported architecture for automatic cloudflared download; install it manually.'; arch='' ;;
+ esac
+ if [ -n "$arch" ]; then
+  echo '🌐 Downloading official Cloudflare tunnel client...'
+  if curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$arch" -o "$DEST/cloudflared.tmp"; then
+   chmod 755 "$DEST/cloudflared.tmp"; mv "$DEST/cloudflared.tmp" "$DEST/cloudflared"
+  else
+   rm -f "$DEST/cloudflared.tmp"; echo '⚠️ Cloudflare download failed; install cloudflared manually and retry.'
+  fi
+ fi
+fi
+printf '\n✅ Installed. Start web dashboard:\n\033[1;32mbash ~/ipscanner-pro/web.sh\033[0m\n'
+read -r -p 'Start web dashboard now? [y/N] ' answer
+if [[ "$answer" =~ ^[Yy]$ ]]; then exec bash "$DEST/web.sh"; fi

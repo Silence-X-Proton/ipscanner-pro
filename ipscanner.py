@@ -11,7 +11,7 @@ PROFILES = {
 }
 COMMON = [1080,1081,3128,8080,8081,8888,8000,8001,8008,8118,8123,8443,9050,9150,4145,4153,5678,80,443]
 FIELDS = ['checked_utc','network_label','proxy','protocol','exit_ip','second_exit_ip','same_exit','asn','isp','latency_ms','speed_mbps','ip_type','ip_type_source']
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results.csv')
+OUT=os.environ.get('IPSCANNER_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results.csv'))
 T=threading.local(); lock=threading.Lock(); stop=threading.Event()
 
 def session():

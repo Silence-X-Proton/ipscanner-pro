@@ -25,3 +25,27 @@ Country profiles cover selected provider ASNs, not all networks in the named cou
 A result requires HTTPS requests to two echo services, exit metadata and a complete 256 KiB download test. Only passing results print, saved incrementally to `results.csv`; download speed is a short sample from your server. Country and ISP classification can be wrong, and two exit IPs may differ. IP-type lookup is best-effort from ProxyCheck; `unknown` means unknown and even `Residential` is not proof of a household, consent, safety, or availability. Open proxies may be malicious or exposed by mistake; do not send credentials, personal or payment data through them.
 
 `requests` connect/read timeouts do not always impose a strict total deadline on every network response; outstanding checks can finish after the selected duration. Search terminates when the timer expires, followed by worker cleanup. Not a proxy service, anonymity guarantee, or residential verification tool.
+
+## Browser dashboard
+
+```bash
+bash ~/ipscanner-pro/web.sh
+```
+
+The script prints a **private** Cloudflare Quick Tunnel link. Anyone with the complete link can control scan sessions and download results, so do not share it publicly. The token is in the URL fragment and is sent as an authorization header to the dashboard. The service listens only on localhost; Cloudflare carries its traffic. Dashboard credentials and session logs/results are stored with restricted permissions in `~/.ipscanner-pro/`. There is no independent user account or multi-factor authentication; for sensitive or shared servers use a VPN or Cloudflare Access in addition.
+
+Start sessions in the dashboard, check logs and download each session's CSV. Stop an individual session with its Stop button. At most 4 sessions can run at once, each with up to 100 workers. The dashboard disables the CLI memory-cap prompt for web sessions; it does **not** enforce an 85% memory cap. A dashboard restart creates a new token and new public link; active sessions are tracked by PID, but `stop.sh` stops them. The Quick Tunnel is temporary and depends on Cloudflare availability; it is not persistent, and may disconnect or change URL.
+
+Stop the dashboard, its managed session process groups, tunnel, and the `ipscanner-pro` tmux CLI session:
+
+```bash
+bash ~/ipscanner-pro/stop.sh
+```
+
+Update code and dependencies:
+
+```bash
+bash ~/ipscanner-pro/update.sh
+```
+
+Updates use `git pull --ff-only`, and do not automatically restart running sessions. Restart the dashboard using `stop.sh` and `web.sh` to load changes; doing so stops managed sessions. This command does not stop independent scanner copies started outside the app. Installer downloads the Cloudflare client from its official GitHub release for x86-64/ARM64; inspect the install script before executing.
