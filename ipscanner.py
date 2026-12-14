@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """IPScanner Pro: proxy testing for authorized networks only."""
-import csv, ipaddress, itertools, os, random, resource, socket, sys, threading, time
+import csv, ipaddress, os, random, resource, socket, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 import requests
 
@@ -51,6 +51,12 @@ def get_prefixes(asn):
 def pick_ip(nets):
  n=random.choices(nets,weights=[x.num_addresses for x in nets],k=1)[0]
  return str(n.network_address+random.randint(1,n.num_addresses-2))
+
+def pick_port():
+ # Three quarters of attempts target commonly used ports; the rest use any TCP port.
+ if random.randrange(4) != 0:
+  return random.choice(COMMON)
+ return random.randint(1,65535)
 
 def lookup_type(ip):
  try:
@@ -132,29 +138,26 @@ def main():
  try:
   pool=ThreadPoolExecutor(max_workers=workers)
   try:
-   while time.monotonic()<deadline:
-    name,asn,nets=groups[roundno%len(groups)];roundno+=1;host=pick_ip(nets)
-    # Common ports first, then every remaining TCP port exactly once.
-    used=set(COMMON); ports=iter(itertools.chain(COMMON,(p for p in range(1,65536) if p not in used)))
-    pending=set();count=0
-    def submit():
-     if time.monotonic()>=deadline:return False
-     try:p=next(ports)
-     except StopIteration:return False
-     pending.add(pool.submit(check,host,p,name,deadline));return True
-    print(f'\033[94m▶️ {name} AS{asn} | {host} | common ports first\033[0m',flush=True)
-    for _ in range(workers*2):
-     if not submit():break
-    while pending and time.monotonic()<deadline:
-     done,pending=wait(pending,timeout=1,return_when=FIRST_COMPLETED)
-     for f in done:
-      count+=1
-      try:
-       for row in f.result():save(row)
-      except Exception as e:print('⚠️ Check error:',type(e).__name__)
-      submit()
-     if done and count%2000<len(done):print(f'📊 {host}: {count:,}/65,535 ports',flush=True)
-    for f in pending:f.cancel()
+   pending=set();count=0
+   print(f'🎲 Random IP + random port per attempt | {len(COMMON)} common ports (75%) | random TCP ports (25%)',flush=True)
+   def submit():
+    nonlocal roundno
+    if stop.is_set() or time.monotonic()>=deadline:return False
+    name,asn,nets=groups[roundno%len(groups)];roundno+=1
+    host=pick_ip(nets);port=pick_port()
+    pending.add(pool.submit(check,host,port,name,deadline));return True
+   for _ in range(workers*2):
+    if not submit():break
+   while pending and time.monotonic()<deadline:
+    done,pending=wait(pending,timeout=1,return_when=FIRST_COMPLETED)
+    for f in done:
+     count+=1
+     try:
+      for row in f.result():save(row)
+     except Exception as e:print('⚠️ Check error:',type(e).__name__)
+     submit()
+    if done and count%2000<len(done):print(f'📊 {count:,} random IP:port attempts completed',flush=True)
+   for f in pending:f.cancel()
   finally:
    stop.set()
    pool.shutdown(wait=True, cancel_futures=True)

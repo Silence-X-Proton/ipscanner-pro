@@ -21,9 +21,12 @@ class FakeSession:
 
 class Tests(unittest.TestCase):
  def setUp(self):m.stop.clear()
- def test_port_order_all_once(self):
-  used=set(m.COMMON);ports=list(__import__('itertools').chain(m.COMMON,(p for p in range(1,65536) if p not in used)))
-  self.assertEqual(len(ports),65535);self.assertEqual(set(ports),set(range(1,65536)))
+ def test_random_port_selection(self):
+  self.assertEqual(len(m.COMMON),19)
+  with patch.object(m.random,'randrange',return_value=1),patch.object(m.random,'choice',return_value=1080):
+   self.assertEqual(m.pick_port(),1080)
+  with patch.object(m.random,'randrange',return_value=0),patch.object(m.random,'randint',return_value=54321):
+   self.assertEqual(m.pick_port(),54321)
  def test_complete_proxy_pipeline(self):
   with patch.object(m,'session',return_value=FakeSession()):
    row=m.test_proxy('127.0.0.1',1234,'SOCKS5',time.monotonic()+30)
