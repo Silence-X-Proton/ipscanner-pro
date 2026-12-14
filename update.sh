@@ -11,4 +11,4 @@ if ! command -v cloudflared >/dev/null && [ ! -x "$DIR/cloudflared" ]; then
   if curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$arch" -o "$DIR/cloudflared.tmp"; then chmod 755 "$DIR/cloudflared.tmp"; mv "$DIR/cloudflared.tmp" "$DIR/cloudflared"; else rm -f "$DIR/cloudflared.tmp"; echo 'Cloudflare download failed; install it manually.'; fi
  fi
 fi
-echo '✅ Updated. To load dashboard changes: bash ~/ipscanner-pro/stop.sh && bash ~/ipscanner-pro/web.sh'
+echo "✅ Updated. Reload dashboard: bash $DIR/stop.sh && bash $DIR/web.sh"

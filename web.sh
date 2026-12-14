@@ -14,7 +14,7 @@ umask 077
 nohup "$DIR/.venv/bin/python" -u "$DIR/web_server.py" > "$RUN/dashboard.log" 2>&1 < /dev/null &
 echo 'Starting dashboard and Cloudflare tunnel; this may take up to 45 seconds...'
 for _ in $(seq 1 45); do
- if grep -q 'PRIVATE DASHBOARD LINK:' "$RUN/dashboard.log"; then grep 'PRIVATE DASHBOARD LINK:' "$RUN/dashboard.log" | tail -1; echo 'Keep this link private. Stop: bash ~/ipscanner-pro/stop.sh'; exit 0; fi
+ if grep -q 'PRIVATE DASHBOARD LINK:' "$RUN/dashboard.log"; then grep 'PRIVATE DASHBOARD LINK:' "$RUN/dashboard.log" | tail -1; echo "Keep this link private. Stop: bash $DIR/stop.sh"; exit 0; fi
  if ! kill -0 "$!" 2>/dev/null; then cat "$RUN/dashboard.log"; exit 1; fi
  sleep 1
 done

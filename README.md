@@ -49,3 +49,14 @@ bash ~/ipscanner-pro/update.sh
 ```
 
 Updates use `git pull --ff-only`, and do not automatically restart running sessions. Restart the dashboard using `stop.sh` and `web.sh` to load changes; doing so stops managed sessions. This command does not stop independent scanner copies started outside the app. Installer downloads the Cloudflare client from its official GitHub release for x86-64/ARM64; inspect the install script before executing.
+
+
+### Fresh install or refresh (Ubuntu / Debian)
+
+Run the following as the same user who previously ran the dashboard (root uses `/root/ipscanner-pro`):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Silence-X-Proton/ipscanner-pro/main/install.sh)
+```
+
+The installer requests a stop for recorded app-managed processes and the `ipscanner-pro` tmux session, updates the repository without discarding changes, updates Python dependencies and the bundled official Cloudflare client, and starts the dashboard. It does not delete existing results or terminate unrelated/manually launched scanners. Existing conflicting local changes must be resolved manually. Only share your private dashboard URL with trusted users.

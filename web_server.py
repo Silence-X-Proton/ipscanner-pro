@@ -123,7 +123,7 @@ class Server(http.server.ThreadingHTTPServer):daemon_threads=True;allow_reuse_ad
 server=Server(('127.0.0.1',0),Handler);PORT.write_text(str(server.server_port));os.chmod(PORT,0o600)
 for sig in (signal.SIGTERM,signal.SIGINT):signal.signal(sig,shutdown)
 print('Local dashboard: http://127.0.0.1:'+str(server.server_port)+'/#'+token,flush=True)
-cf=shutil.which('cloudflared') or str(ROOT/'cloudflared')
+cf=str(ROOT/'cloudflared') if os.access(ROOT/'cloudflared',os.X_OK) else shutil.which('cloudflared') or str(ROOT/'cloudflared')
 if os.path.isfile(cf) and os.access(cf,os.X_OK):
  try:
   tunnel=subprocess.Popen([cf,'tunnel','--no-autoupdate','--url',f'http://127.0.0.1:{server.server_port}'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True)
