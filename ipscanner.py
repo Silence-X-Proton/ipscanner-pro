@@ -120,8 +120,16 @@ def main():
  keys=list(PROFILES)
  print('\n🇮🇳 1 India — all networks\n🌍 2 All foreign networks\n🌐 3 All profiles')
  for i,k in enumerate(keys,4):print(f'{i} {k}')
- choice=ask_int('Choose: ',1,len(keys)+3)
- chosen=keys[:3] if choice==1 else keys[3:] if choice==2 else keys if choice==3 else [keys[choice-4]]
+ while True:
+  try:
+   choices=[int(x.strip()) for x in input('Choose up to two profiles (comma separated): ').split(',')]
+   if 1<=len(choices)<=2 and len(set(choices))==len(choices) and all(1<=c<=len(keys)+3 for c in choices):break
+  except ValueError:pass
+  print('Enter one or two different profile numbers.')
+ chosen=[]
+ for choice in choices:
+  for key in (keys[:3] if choice==1 else keys[3:] if choice==2 else keys if choice==3 else [keys[choice-4]]):
+   if key not in chosen:chosen.append(key)
  workers=ask_int('Parallel workers (1–100): ',1,100)
  minutes=ask_int('Duration in minutes: ',1,10080)
  memory_limit()
@@ -138,13 +146,19 @@ def main():
  try:
   pool=ThreadPoolExecutor(max_workers=workers)
   try:
-   pending=set();count=0
+   pending=set();count=0;seen=set()
    print(f'🎲 Random IP + random port per attempt | {len(COMMON)} common ports (75%) | random TCP ports (25%)',flush=True)
    def submit():
     nonlocal roundno
     if stop.is_set() or time.monotonic()>=deadline:return False
     name,asn,nets=groups[roundno%len(groups)];roundno+=1
-    host=pick_ip(nets);port=pick_port()
+    # Exact target deduplication for this process/session, across all profiles.
+    for _ in range(1000):
+     host=pick_ip(nets);port=pick_port();target=(host,port)
+     if target not in seen:
+      seen.add(target);break
+    else:
+     print('⚠️ Could not find a new target; stopping.',flush=True);return False
     pending.add(pool.submit(check,host,port,name,deadline));return True
    for _ in range(workers*2):
     if not submit():break

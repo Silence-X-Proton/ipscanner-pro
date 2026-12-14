@@ -83,7 +83,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
    try:
     with csvpath.open(newline='',encoding='utf-8') as f:rows=list(csv.DictReader(f))[-100:][::-1]
    except OSError:rows=[]
-   self.response(200,{'log':re.sub(r'\x1b\[[0-9;]*m','',log),'results':rows})
+   counts={}
+   try:
+    with csvpath.open(newline='',encoding='utf-8') as f:
+     for row in csv.DictReader(f):
+      label=row.get('network_label','Unknown');counts[label]=counts.get(label,0)+1
+   except OSError:pass
+   self.response(200,{'log':re.sub(r'\x1b\[[0-9;]*m','',log),'results':rows,'counts':counts})
   else:self.response(404,{'error':'Not found'})
  def do_POST(self):
   if not self.auth():self.response(401,{'error':'Unauthorized'});return
@@ -91,8 +97,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
    d=self.jsonbody();path=urllib.parse.urlsplit(self.path).path
    if path=='/api/start':
     if d.get('authorized') is not True:raise ValueError('Confirm network authorization first')
-    profile=d.get('profile');workers=d.get('workers');minutes=d.get('minutes')
-    if type(profile) is not int or not 1<=profile<=11 or type(workers) is not int or not 1<=workers<=100 or type(minutes) is not int or not 1<=minutes<=10080:raise ValueError('Invalid session settings')
+    profile=d.get('profiles', [d.get('profile')]);workers=d.get('workers');minutes=d.get('minutes')
+    if not isinstance(profile,list) or not 1<=len(profile)<=2 or any(type(x) is not int or not 1<=x<=11 for x in profile) or len(set(profile))!=len(profile) or type(workers) is not int or not 1<=workers<=100 or type(minutes) is not int or not 1<=minutes<=10080:raise ValueError('Invalid session settings')
     id=secrets.token_hex(16);logpath=RUNTIME/(id+'.log');env=os.environ.copy();env['IPSCANNER_OUT']=str(RUNTIME/(id+'.csv'))
     with lock:
      # 4 concurrent sessions: protect host from accidental resource exhaustion.
@@ -100,8 +106,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
      with logpath.open('wb') as log:
       os.chmod(logpath,0o600)
       p=subprocess.Popen([sys.executable,'-u',str(ROOT/'ipscanner.py')],stdin=subprocess.PIPE,stdout=log,stderr=subprocess.STDOUT,env=env,start_new_session=True)
-     processes[id]=p;s={'id':id,'pid':p.pid,'profile':profiles[profile-1],'created':time.time()};sessions.append(s);persist()
-     p.stdin.write(f'y\ny\n{profile}\n{workers}\n{minutes}\nn\n'.encode());p.stdin.close()
+     processes[id]=p;s={'id':id,'pid':p.pid,'profile':' + '.join(profiles[x-1] for x in profile),'created':time.time()};sessions.append(s);persist()
+     p.stdin.write(f"y\ny\n{','.join(map(str,profile))}\n{workers}\n{minutes}\nn\n".encode());p.stdin.close()
     self.response(200,{'id':id})
    elif path=='/api/stop':
     with lock:
