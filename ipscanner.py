@@ -130,7 +130,8 @@ def main():
  deadline=time.monotonic()+minutes*60;roundno=0
  print(f'📄 Live results: {OUT}\nResidential classification is an estimate, not proof. Ctrl+C stops.',flush=True)
  try:
-  with ThreadPoolExecutor(max_workers=workers) as pool:
+  pool=ThreadPoolExecutor(max_workers=workers)
+  try:
    while time.monotonic()<deadline:
     name,asn,nets=groups[roundno%len(groups)];roundno+=1;host=pick_ip(nets)
     # Common ports first, then every remaining TCP port exactly once.
@@ -154,6 +155,9 @@ def main():
       submit()
      if done and count%2000<len(done):print(f'📊 {host}: {count:,}/65,535 ports',flush=True)
     for f in pending:f.cancel()
+  finally:
+   stop.set()
+   pool.shutdown(wait=True, cancel_futures=True)
  except KeyboardInterrupt:stop.set();print('\n🛑 Stopped; saved results retained.')
  finally:stop.set()
  print('🏁 Scan finished. Results:',OUT)
